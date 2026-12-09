@@ -46,7 +46,7 @@ def create_app() -> FastAPI:
 
     configure_logging()
     application = FastAPI(
-        title="LinkedIn Scrapper API",
+        title="LinkedIn Jobs API",
         version="0.1.0",
         lifespan=lifespan,
     )

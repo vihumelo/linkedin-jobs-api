@@ -1,15 +1,30 @@
-# LinkedIn Scrapper
+# LinkedIn Jobs API
 
 A FastAPI service for LinkedIn job search, company search, and structured job details. It parses
 LinkedIn search HTML and authenticated Voyager JSON, and caches complete job details in SQLite.
+
+## Disclaimer
+
+This is an unofficial personal project built for learning and portfolio purposes. It is not
+affiliated with, endorsed by, or supported by LinkedIn.
+
+- LinkedIn's User Agreement restricts automated access to its services. Using this project,
+  especially with an authenticated session, may lead LinkedIn to restrict or suspend the account
+  whose cookies are configured.
+- Use it at your own risk, in moderate volume, and only for personal, non-commercial purposes.
+- Do not use it to collect, store, or redistribute personal data about LinkedIn members.
+- LinkedIn may change its pages or internal APIs at any time, which can break this project
+  without notice.
+
+The software is provided "as is", without warranty of any kind.
 
 ## Setup
 
 Requires Python 3.12+.
 
 ```bash
-git clone https://github.com/<your-account>/linkedin-scrapper.git
-cd linkedin-scrapper
+git clone https://github.com/<your-account>/linkedin-jobs-api.git
+cd linkedin-jobs-api
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
