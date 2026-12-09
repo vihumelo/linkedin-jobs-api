@@ -3,21 +3,6 @@
 A FastAPI service for LinkedIn job search, company search, and structured job details. It parses
 LinkedIn search HTML and authenticated Voyager JSON, and caches complete job details in SQLite.
 
-## Disclaimer
-
-This is an unofficial personal project built for learning and portfolio purposes. It is not
-affiliated with, endorsed by, or supported by LinkedIn.
-
-- LinkedIn's User Agreement restricts automated access to its services. Using this project,
-  especially with an authenticated session, may lead LinkedIn to restrict or suspend the account
-  whose cookies are configured.
-- Use it at your own risk, in moderate volume, and only for personal, non-commercial purposes.
-- Do not use it to collect, store, or redistribute personal data about LinkedIn members.
-- LinkedIn may change its pages or internal APIs at any time, which can break this project
-  without notice.
-
-The software is provided "as is", without warranty of any kind.
-
 ## Setup
 
 Requires Python 3.12+.
@@ -151,3 +136,11 @@ the offline suite. They require `LINKEDIN_LI_AT` and `LINKEDIN_JSESSIONID`:
 ```bash
 pytest --integration --no-cov
 ```
+
+## Disclaimer
+
+This project is not affiliated with, endorsed by, or connected to LinkedIn. "LinkedIn" is a trademark of its respective owner.
+
+It is provided for educational and research purposes only. Using it may violate LinkedIn's Terms of Service. You are solely responsible for how you use it, including compliance with LinkedIn's terms and any applicable laws. The author accepts no liability for any misuse, account restrictions, or damages arising from its use.
+
+Keep request rates low. Do not republish or sell the collected job data.
