@@ -7,6 +7,7 @@ import pytest
 from app.parsers.linkedin_jobs import HTMLStructureError, parse_job_search_html
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "linkedin_job_search.html"
+STREAMED_FIXTURE_PATH = Path(__file__).parent / "fixtures" / "linkedin_job_search_streamed.html"
 EMPTY_FIXTURE_PATH = Path(__file__).parent / "fixtures" / "linkedin_job_search_empty.html"
 
 
@@ -23,6 +24,20 @@ def test_parse_full_sanitized_real_job_search_response() -> None:
     assert has_next is True
     assert "EMPRESA REDIGIDA" in html
     assert "linkedin.com" not in html.casefold()
+
+
+def test_parse_real_streamed_job_search_response() -> None:
+    """Parses a real response whose card contents arrive after their placeholders."""
+
+    html = STREAMED_FIXTURE_PATH.read_text(encoding="utf-8")
+    jobs, has_next = parse_job_search_html(html, start=0)
+
+    assert len({job.id for job in jobs}) == 25
+    assert all(job.title and job.location for job in jobs)
+    assert all(job.company == "EMPRESA REDIGIDA" for job in jobs)
+    assert (jobs[0].title, jobs[0].location) == ("Clinical Application Specialist", "São Paulo, SP")
+    assert (jobs[1].title, jobs[1].location) == ("Especialista Clínico", "São Paulo, SP (Híbrido)")
+    assert has_next is True
 
 
 def test_parse_real_no_results_page_as_empty_last_page() -> None:
@@ -329,3 +344,33 @@ def test_legacy_card_uses_location_class() -> None:
     jobs, _ = parse_job_search_html(html, start=0)
 
     assert jobs[0].location == "Curitiba, Brasil"
+
+
+def test_restores_nested_streamed_segments() -> None:
+    """Restores content whose placeholder is inside another streamed segment."""
+
+    html = """
+    <div componentkey="job-card-component-ref-1"><template id="P:a"></template></div>
+    <div hidden id="S:b"><p>Example Company</p><p>Curitiba, Brazil</p></div>
+    <div hidden id="S:a">
+      <p><span aria-hidden="true">Data Analyst</span></p>
+      <template id="P:b"></template>
+    </div>
+    """
+
+    jobs, _ = parse_job_search_html(html, start=0)
+
+    assert [(job.title, job.company, job.location) for job in jobs] == [
+        ("Data Analyst", "Example Company", "Curitiba, Brazil")
+    ]
+
+
+def test_rejects_streamed_card_whose_content_never_arrived() -> None:
+    """Still reports an unreadable card when its streamed content is missing."""
+
+    html = '<div componentkey="job-card-component-ref-1"><template id="P:a"></template></div>'
+
+    with pytest.raises(HTMLStructureError) as error:
+        parse_job_search_html(html, start=0)
+
+    assert error.value.reason == "unreadable_job_card"

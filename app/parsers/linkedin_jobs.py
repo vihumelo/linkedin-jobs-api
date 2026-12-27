@@ -9,6 +9,8 @@ from app.schemas.jobs import JobListing
 
 JOB_COMPONENT_PATTERN = re.compile(r"job-card-component-ref-([0-9]+)")
 JOB_URN_PATTERN = re.compile(r"urn:li:jobPosting:([0-9]+)")
+STREAMED_PLACEHOLDER_PATTERN = re.compile(r"^P:")
+STREAMED_SEGMENT_PATTERN = re.compile(r"^S:")
 NEXT_CONTROL_PATTERN = re.compile(
     r"\b(next|next page|próxima|seguinte|ver mais vagas|mostrar mais vagas|load more)\b",
     re.IGNORECASE,
@@ -58,6 +60,7 @@ def parse_job_search_html(html: str, start: int) -> tuple[list[JobListing], bool
     """Extracts unique jobs and the next-page indicator when it can be determined."""
 
     soup = BeautifulSoup(html, "lxml")
+    _restore_streamed_segments(soup)
     cards = _find_job_cards(soup)
     if not cards:
         if _has_explicit_empty_state(soup):
@@ -76,6 +79,23 @@ def parse_job_search_html(html: str, start: int) -> tuple[list[JobListing], bool
         jobs.append(_parse_job_card(job_id, card))
 
     return jobs, _find_has_next(soup, start)
+
+
+def _restore_streamed_segments(soup: BeautifulSoup) -> None:
+    """Moves streamed content into its placeholders, as the page scripts do in a browser.
+
+    LinkedIn sometimes streams the page: React leaves ``<template id="P:x">`` in place of content
+    sent later in ``<div hidden id="S:x">``. Without this step, every job card looks empty.
+    """
+
+    segments = {
+        str(segment["id"]).removeprefix("S:"): segment
+        for segment in soup.find_all("div", id=STREAMED_SEGMENT_PATTERN)
+    }
+    for placeholder in soup.find_all("template", id=STREAMED_PLACEHOLDER_PATTERN):
+        segment = segments.get(str(placeholder["id"]).removeprefix("P:"))
+        if segment is not None:
+            placeholder.replace_with(*list(segment.contents))
 
 
 def _find_job_cards(soup: BeautifulSoup) -> list[tuple[str, Tag]]:
