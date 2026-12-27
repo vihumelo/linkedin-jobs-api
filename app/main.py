@@ -12,7 +12,9 @@ from starlette.middleware.base import RequestResponseEndpoint
 from app.api.routes.companies import router as companies_router
 from app.api.routes.job import router as job_router
 from app.api.routes.jobs import router as jobs_router
+from app.api.routes.locations import router as locations_router
 from app.clients.linkedin_html_client import LinkedInHtmlClient
+from app.clients.linkedin_sdui_client import LinkedInSduiClient
 from app.clients.linkedin_session import LinkedInSession, create_authenticated_http_client
 from app.clients.linkedin_voyager_client import LinkedInVoyagerClient
 from app.core.config import get_settings
@@ -31,6 +33,7 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
     authenticated_http_client = create_authenticated_http_client(settings)
     session = LinkedInSession(authenticated_http_client, settings)
     application.state.linkedin_html_client = LinkedInHtmlClient(session)
+    application.state.linkedin_sdui_client = LinkedInSduiClient(session)
     application.state.linkedin_voyager_client = LinkedInVoyagerClient(
         session,
         settings.linkedin_company_search_query_id,
@@ -108,6 +111,7 @@ def create_app() -> FastAPI:
     application.include_router(jobs_router, prefix="/api")
     application.include_router(job_router, prefix="/api")
     application.include_router(companies_router, prefix="/api")
+    application.include_router(locations_router, prefix="/api")
     return application
 
 

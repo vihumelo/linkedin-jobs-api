@@ -4,6 +4,7 @@ from fastapi import Request
 
 from app.adapters.cache.sqlite import SQLiteJobCache
 from app.clients.linkedin_html_client import LinkedInHtmlClient
+from app.clients.linkedin_sdui_client import LinkedInSduiClient
 from app.clients.linkedin_voyager_client import LinkedInVoyagerClient
 from app.core.config import Settings
 from app.ports.job_cache import JobCache
@@ -28,6 +29,12 @@ def get_linkedin_html_client(request: Request) -> LinkedInHtmlClient:
     """Returns the shared HTML client created during the application lifecycle."""
 
     return request.app.state.linkedin_html_client
+
+
+def get_linkedin_sdui_client(request: Request) -> LinkedInSduiClient:
+    """Returns the shared SDUI client created during the application lifecycle."""
+
+    return request.app.state.linkedin_sdui_client
 
 
 def get_linkedin_voyager_client(request: Request) -> LinkedInVoyagerClient:

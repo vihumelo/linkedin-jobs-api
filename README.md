@@ -1,7 +1,8 @@
 # LinkedIn Jobs API
 
-A FastAPI service for LinkedIn job search, company search, and structured job details. It parses
-LinkedIn search HTML and authenticated Voyager JSON, and caches complete job details in SQLite.
+A FastAPI service for LinkedIn job search, company and location search, and structured job
+details. It parses LinkedIn search HTML, location suggestions, and authenticated Voyager JSON, and
+caches complete job details in SQLite.
 
 ## Setup
 
@@ -84,6 +85,23 @@ LinkedIn changes these IDs without notice. In our tests, LinkedIn answered an in
 HTTP 500, which this API reports as `503`. If company searches keep returning `503` while job
 details work, copy the current `queryId` of the `voyagerSearchDashClusters` request from the
 browser's network tab on a LinkedIn company search and update the variable.
+
+### Search locations
+
+`GET /api/locations/search` finds LinkedIn locations by name. Use a returned `geo_id` as `geo_id` in
+`/api/jobs/search`.
+
+```bash
+curl -G "http://127.0.0.1:8000/api/locations/search" \
+  --data-urlencode "name=curitiba"
+```
+
+`name` is required and must not be blank. The response contains `query` and `locations`, in
+LinkedIn's suggestion order. Each location has `geo_id` and `name`; a city and its metropolitan area
+are separate locations with different IDs. The LinkedIn cookies must be configured.
+
+The suggestions come from an internal LinkedIn interface format that may change without notice. The
+API returns `502` when it does not recognize the response.
 
 ### Job details
 
