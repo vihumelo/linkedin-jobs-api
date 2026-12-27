@@ -91,7 +91,7 @@ def create_app() -> FastAPI:
         )
         logger.log(
             log_level,
-            "Requisição HTTP concluída.",
+            "HTTP request completed.",
             extra={
                 "event": "http.request.completed",
                 "request_id": request_id,
