@@ -26,6 +26,7 @@ class FakeLinkedInHtmlClient:
         start: int,
         company_id: str | None = None,
         workplace_type: list[str] | None = None,
+        seniority_level: list[str] | None = None,
     ) -> str:
         """Returns a card and an accessible next-page control."""
 
@@ -52,6 +53,7 @@ class CapturingSearchClient:
 
         self.search_requests: list[tuple[str | None, str | None, str, str, int]] = []
         self.workplace_types: list[list[str] | None] = []
+        self.seniority_levels: list[list[str] | None] = []
 
     async def search_jobs(
         self,
@@ -61,11 +63,13 @@ class CapturingSearchClient:
         start: int,
         company_id: str | None = None,
         workplace_type: list[str] | None = None,
+        seniority_level: list[str] | None = None,
     ) -> str:
         """Records the submitted filters and returns one representative job card."""
 
         self.search_requests.append((keywords, company_id, geo_id, f_tpr, start))
         self.workplace_types.append(workplace_type)
+        self.seniority_levels.append(seniority_level)
         return """
         <div componentkey="job-card-component-ref-789">
           <p><span aria-hidden="true">Quality Analyst</span></p>
@@ -92,6 +96,7 @@ def test_search_jobs_response_contract() -> None:
         "geo_id": "90009574",
         "f_tpr": "r2592000",
         "workplace_type": None,
+        "seniority_level": None,
     }
     assert body["pagination"] == {
         "start": 0,
@@ -121,6 +126,7 @@ def test_search_jobs_by_company_without_keyword() -> None:
         "geo_id": "90009574",
         "f_tpr": "r2592000",
         "workplace_type": None,
+        "seniority_level": None,
     }
     assert fake_client.search_requests == [(None, "1185", "90009574", "r2592000", 0)]
     assert body["jobs"][0]["company"] == "Pfizer"
@@ -156,6 +162,7 @@ class NoResultsSearchClient:
         start: int,
         company_id: str | None = None,
         workplace_type: list[str] | None = None,
+        seniority_level: list[str] | None = None,
     ) -> str:
         """Returns a results page without job cards."""
 
@@ -226,6 +233,7 @@ def test_search_jobs_accepts_linkedin_location_and_time_filter(f_tpr: str) -> No
             start: int,
             company_id: str | None = None,
             workplace_type: list[str] | None = None,
+            seniority_level: list[str] | None = None,
         ) -> str:
             assert (keywords, geo_id, f_tpr, start) == (
                 "software engineer",
@@ -261,6 +269,7 @@ def test_search_jobs_accepts_linkedin_location_and_time_filter(f_tpr: str) -> No
         "geo_id": "90009574",
         "f_tpr": f_tpr,
         "workplace_type": None,
+        "seniority_level": None,
     }
 
 
@@ -286,8 +295,8 @@ def test_search_jobs_accepts_workplace_types(workplace_type: list[str]) -> None:
     assert fake_client.workplace_types == [workplace_type]
 
 
-def test_search_jobs_rejects_unsupported_workplace_type() -> None:
-    """Rejects unknown workplace types before calling LinkedIn."""
+def test_search_jobs_combines_seniority_levels_and_workplace_type() -> None:
+    """Forwards both attribute filters and echoes them in the response query."""
 
     fake_client = CapturingSearchClient()
     app = create_app()
@@ -296,7 +305,35 @@ def test_search_jobs_rejects_unsupported_workplace_type() -> None:
     with TestClient(app) as client:
         response = client.get(
             "/api/jobs/search",
-            params={"keywords": "quality analyst", "workplace_type": ["remote", "office"]},
+            params={
+                "keywords": "quality analyst",
+                "workplace_type": "remote",
+                "seniority_level": ["senior", "manager"],
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json()["query"]["workplace_type"] == ["remote"]
+    assert response.json()["query"]["seniority_level"] == ["senior", "manager"]
+    assert fake_client.workplace_types == [["remote"]]
+    assert fake_client.seniority_levels == [["senior", "manager"]]
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [{"workplace_type": ["remote", "office"]}, {"seniority_level": ["senior", "wizard"]}],
+)
+def test_search_jobs_rejects_unsupported_attribute_values(filters: dict[str, list[str]]) -> None:
+    """Rejects unknown workplace types and seniority levels before calling LinkedIn."""
+
+    fake_client = CapturingSearchClient()
+    app = create_app()
+    app.dependency_overrides[get_linkedin_html_client] = lambda: fake_client
+
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/jobs/search",
+            params={"keywords": "quality analyst", **filters},
         )
 
     assert response.status_code == 422
@@ -358,6 +395,7 @@ def test_search_jobs_maps_upstream_errors(
             start: int,
             company_id: str | None = None,
             workplace_type: list[str] | None = None,
+            seniority_level: list[str] | None = None,
         ) -> str:
             raise upstream_error
 
@@ -382,6 +420,7 @@ def test_search_jobs_reports_invalid_session() -> None:
             start: int,
             company_id: str | None = None,
             workplace_type: list[str] | None = None,
+            seniority_level: list[str] | None = None,
         ) -> str:
             raise LinkedInSessionInvalidError("invalid session")
 

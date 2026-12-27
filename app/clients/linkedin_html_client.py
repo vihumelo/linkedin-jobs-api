@@ -14,7 +14,7 @@ from app.clients.linkedin_session import (
     LinkedInTimeoutError,
     redirected_to_authentication,
 )
-from app.schemas.jobs import WorkplaceType
+from app.schemas.jobs import SeniorityLevel, WorkplaceType
 
 logger = logging.getLogger(__name__)
 LINKEDIN_SEARCH_URL = "https://www.linkedin.com/jobs/search-results/"
@@ -24,6 +24,14 @@ WORKPLACE_TYPE_IDS: dict[WorkplaceType, str] = {
     "on_site": "296001",
     "hybrid": "1621001",
     "remote": "272001",
+}
+SENIORITY_LEVEL_ATTRIBUTE = "f_SA_id_227001"
+SENIORITY_LEVEL_IDS: dict[SeniorityLevel, str] = {
+    "entry": "276001",
+    "senior": "277001",
+    "manager": "278001",
+    "director": "272003",
+    "executive": "279001",
 }
 
 
@@ -43,6 +51,7 @@ class LinkedInHtmlClient:
         start: int,
         company_id: str | None = None,
         workplace_type: list[WorkplaceType] | None = None,
+        seniority_level: list[SeniorityLevel] | None = None,
     ) -> str:
         """Requests the LinkedIn results HTML page for the supplied parameters."""
 
@@ -52,7 +61,9 @@ class LinkedInHtmlClient:
         try:
             response = await self._session.http_client.get(
                 LINKEDIN_SEARCH_URL,
-                params=_search_params(keywords, geo_id, f_tpr, start, company_id, workplace_type),
+                params=_search_params(
+                    keywords, geo_id, f_tpr, start, company_id, workplace_type, seniority_level
+                ),
             )
         except LinkedInSessionInvalidError:
             logger.error(
@@ -119,6 +130,7 @@ def _search_params(
     start: int,
     company_id: str | None,
     workplace_type: list[WorkplaceType] | None,
+    seniority_level: list[SeniorityLevel] | None,
 ) -> dict[str, str | int]:
     """Builds the search query, adding only the optional filters that were supplied."""
 
@@ -131,7 +143,15 @@ def _search_params(
     }
     if company_id is not None:
         params["f_C"] = company_id
+    attribute_filters: list[str] = []
     if workplace_type:
-        selected_ids = [WORKPLACE_TYPE_IDS[item] for item in dict.fromkeys(workplace_type)]
-        params["f_SAL"] = f"{WORKPLACE_TYPE_ATTRIBUTE}:{','.join(selected_ids)}"
+        workplace_ids = ",".join(WORKPLACE_TYPE_IDS[item] for item in dict.fromkeys(workplace_type))
+        attribute_filters.append(f"{WORKPLACE_TYPE_ATTRIBUTE}:{workplace_ids}")
+    if seniority_level:
+        seniority_ids = ",".join(
+            SENIORITY_LEVEL_IDS[item] for item in dict.fromkeys(seniority_level)
+        )
+        attribute_filters.append(f"{SENIORITY_LEVEL_ATTRIBUTE}:{seniority_ids}")
+    if attribute_filters:
+        params["f_SAL"] = "$".join(attribute_filters)
     return params

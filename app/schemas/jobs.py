@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 type WorkplaceType = Literal["on_site", "hybrid", "remote"]
+type SeniorityLevel = Literal["entry", "senior", "manager", "director", "executive"]
 
 
 class JobQuery(BaseModel):
@@ -17,6 +18,7 @@ class JobQuery(BaseModel):
     geo_id: str
     f_tpr: Literal["r86400", "r604800", "r2592000"]
     workplace_type: list[WorkplaceType] | None = None
+    seniority_level: list[SeniorityLevel] | None = None
 
 
 class JobPagination(BaseModel):

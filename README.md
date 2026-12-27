@@ -58,6 +58,10 @@ Optional parameters: `geo_id` (default `90009574`, Greater São Paulo Area), `f_
 one, as in `workplace_type=on_site&workplace_type=hybrid`. The filter is applied by LinkedIn, which
 may also return jobs that do not declare a workplace type.
 
+`seniority_level` optionally filters by `entry`, `senior`, `manager`, `director`, or `executive`. It can
+also be repeated and combined with `workplace_type`. LinkedIn decides which jobs match each level, and
+most job details do not state one, so treat this filter as approximate.
+
 At least one of `keywords` or `company_id` is required; both may be combined. For company-only
 searches, the LinkedIn request uses `keywords=jobs` internally with the company filter. The API
 response keeps `query.keywords` as `null` and reports the supplied `company_id`.

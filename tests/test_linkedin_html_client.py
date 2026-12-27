@@ -16,7 +16,7 @@ from app.clients.linkedin_session import (
     create_authenticated_http_client,
 )
 from app.core.config import Settings
-from app.schemas.jobs import WorkplaceType
+from app.schemas.jobs import SeniorityLevel, WorkplaceType
 
 
 @pytest.mark.parametrize("f_tpr", ["r86400", "r604800", "r2592000"])
@@ -105,20 +105,32 @@ def test_search_jobs_sends_company_filter(
 
 
 @pytest.mark.parametrize(
-    ("workplace_type", "expected_filter"),
+    ("workplace_type", "seniority_level", "expected_filter"),
     [
-        (["on_site"], "f_SA_id_225001:296001"),
-        (["hybrid"], "f_SA_id_225001:1621001"),
-        (["remote"], "f_SA_id_225001:272001"),
-        (["on_site", "hybrid"], "f_SA_id_225001:296001,1621001"),
-        (["remote", "remote"], "f_SA_id_225001:272001"),
+        (["on_site"], None, "f_SA_id_225001:296001"),
+        (["hybrid"], None, "f_SA_id_225001:1621001"),
+        (["remote"], None, "f_SA_id_225001:272001"),
+        (["on_site", "hybrid"], None, "f_SA_id_225001:296001,1621001"),
+        (["remote", "remote"], None, "f_SA_id_225001:272001"),
+        (None, ["entry"], "f_SA_id_227001:276001"),
+        (None, ["senior"], "f_SA_id_227001:277001"),
+        (None, ["manager"], "f_SA_id_227001:278001"),
+        (None, ["director"], "f_SA_id_227001:272003"),
+        (None, ["executive"], "f_SA_id_227001:279001"),
+        (["remote"], ["senior"], "f_SA_id_225001:272001$f_SA_id_227001:277001"),
+        (
+            ["remote", "hybrid"],
+            ["senior", "manager"],
+            "f_SA_id_225001:272001,1621001$f_SA_id_227001:277001,278001",
+        ),
     ],
 )
-def test_search_jobs_sends_workplace_type_filter(
-    workplace_type: list[WorkplaceType],
+def test_search_jobs_sends_attribute_filters(
+    workplace_type: list[WorkplaceType] | None,
+    seniority_level: list[SeniorityLevel] | None,
     expected_filter: str,
 ) -> None:
-    """Translates workplace types into the attribute IDs LinkedIn filters by."""
+    """Translates workplace types and seniority levels into LinkedIn attribute IDs."""
 
     requests: list[httpx.Request] = []
 
@@ -141,6 +153,7 @@ def test_search_jobs_sends_workplace_type_filter(
                 f_tpr="r604800",
                 start=0,
                 workplace_type=workplace_type,
+                seniority_level=seniority_level,
             )
 
     asyncio.run(call_client())

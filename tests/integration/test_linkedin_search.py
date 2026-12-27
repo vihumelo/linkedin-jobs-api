@@ -11,7 +11,7 @@ import pytest
 from app.clients.linkedin_html_client import LinkedInHtmlClient
 from app.clients.linkedin_session import LinkedInSession, create_authenticated_http_client
 from app.core.config import Settings
-from app.schemas.jobs import WorkplaceType
+from app.schemas.jobs import SeniorityLevel, WorkplaceType
 from app.services.job_search import JobSearchService
 
 pytestmark = pytest.mark.integration
@@ -109,5 +109,36 @@ def test_linkedin_workplace_type_integration(
         matching = [location for location in declared if location.endswith(labels)]
         assert declared, "No job card declares a workplace type."
         assert len(matching) / len(declared) >= 0.8
+
+    asyncio.run(search())
+
+
+def test_linkedin_seniority_and_workplace_integration(linkedin_settings: Settings) -> None:
+    """Checks that LinkedIn applies both filters, since a wrong format silently drops one."""
+
+    async def search_ids(
+        workplace_type: list[WorkplaceType] | None,
+        seniority_level: list[SeniorityLevel] | None,
+    ) -> tuple[list[str], list[str]]:
+        async with create_authenticated_http_client(linkedin_settings) as http_client:
+            response = await JobSearchService(
+                LinkedInHtmlClient(LinkedInSession(http_client, linkedin_settings))
+            ).search(
+                keywords="biomedicina",
+                geo_id="90009574",
+                f_tpr="r604800",
+                start=0,
+                workplace_type=workplace_type,
+                seniority_level=seniority_level,
+            )
+        return [job.id for job in response.jobs], [job.location or "" for job in response.jobs]
+
+    async def search() -> None:
+        remote_ids, _ = await search_ids(["remote"], None)
+        combined_ids, locations = await search_ids(["remote"], ["senior"])
+
+        remote_count = sum(location.endswith("(Remoto)") for location in locations)
+        assert remote_count / len(locations) >= 0.8, "The workplace type was not applied."
+        assert combined_ids != remote_ids, "The seniority level was not applied."
 
     asyncio.run(search())

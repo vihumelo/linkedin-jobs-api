@@ -9,6 +9,7 @@ from app.schemas.jobs import (
     JobPagination,
     JobQuery,
     JobSearchResponse,
+    SeniorityLevel,
     WorkplaceType,
 )
 
@@ -31,6 +32,7 @@ class JobSearchService:
         start: int,
         company_id: str | None = None,
         workplace_type: list[WorkplaceType] | None = None,
+        seniority_level: list[SeniorityLevel] | None = None,
     ) -> JobSearchResponse:
         """Searches for jobs and builds the validated API response."""
 
@@ -41,6 +43,7 @@ class JobSearchService:
             start,
             company_id=company_id,
             workplace_type=workplace_type,
+            seniority_level=seniority_level,
         )
         try:
             jobs, has_next = parse_job_search_html(html, start)
@@ -64,6 +67,7 @@ class JobSearchService:
                 geo_id=geo_id,
                 f_tpr=f_tpr,
                 workplace_type=workplace_type,
+                seniority_level=seniority_level,
             ),
             pagination=JobPagination(
                 start=start,

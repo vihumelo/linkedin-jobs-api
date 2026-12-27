@@ -14,7 +14,7 @@ from app.clients.linkedin_session import (
 )
 from app.core.dependencies import get_linkedin_html_client
 from app.parsers.linkedin_jobs import HTMLStructureError
-from app.schemas.jobs import JobSearchResponse, WorkplaceType
+from app.schemas.jobs import JobSearchResponse, SeniorityLevel, WorkplaceType
 from app.services.job_search import JobSearchService
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -34,6 +34,7 @@ async def search_jobs(
         alias="f_TPR",
     ),
     workplace_type: Annotated[list[WorkplaceType] | None, Query()] = None,
+    seniority_level: Annotated[list[SeniorityLevel] | None, Query()] = None,
     start: int = Query(0, ge=0),
 ) -> JobSearchResponse:
     """Searches LinkedIn jobs and returns structured cards and pagination data."""
@@ -57,6 +58,7 @@ async def search_jobs(
             start,
             company_id=company_id,
             workplace_type=workplace_type,
+            seniority_level=seniority_level,
         )
     except LinkedInCredentialsError as exc:
         raise HTTPException(

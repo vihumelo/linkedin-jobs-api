@@ -20,6 +20,7 @@ class FailingAuthenticatedClient:
         start: int,
         company_id: str | None = None,
         workplace_type: list[str] | None = None,
+        seniority_level: list[str] | None = None,
     ) -> str:
         """Simulates an unhandled exception from the external service."""
 
