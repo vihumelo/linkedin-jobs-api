@@ -9,6 +9,7 @@ from app.schemas.jobs import (
     JobPagination,
     JobQuery,
     JobSearchResponse,
+    WorkplaceType,
 )
 
 logger = logging.getLogger(__name__)
@@ -29,19 +30,18 @@ class JobSearchService:
         f_tpr: Literal["r86400", "r604800", "r2592000"],
         start: int,
         company_id: str | None = None,
+        workplace_type: list[WorkplaceType] | None = None,
     ) -> JobSearchResponse:
         """Searches for jobs and builds the validated API response."""
 
-        if company_id is None:
-            html = await self._linkedin_client.search_jobs(keywords, geo_id, f_tpr, start)
-        else:
-            html = await self._linkedin_client.search_jobs(
-                keywords,
-                geo_id,
-                f_tpr,
-                start,
-                company_id=company_id,
-            )
+        html = await self._linkedin_client.search_jobs(
+            keywords,
+            geo_id,
+            f_tpr,
+            start,
+            company_id=company_id,
+            workplace_type=workplace_type,
+        )
         try:
             jobs, has_next = parse_job_search_html(html, start)
         except HTMLStructureError as exc:
@@ -63,6 +63,7 @@ class JobSearchService:
                 company_id=company_id,
                 geo_id=geo_id,
                 f_tpr=f_tpr,
+                workplace_type=workplace_type,
             ),
             pagination=JobPagination(
                 start=start,

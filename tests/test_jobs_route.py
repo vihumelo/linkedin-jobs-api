@@ -18,7 +18,15 @@ from app.parsers.linkedin_jobs import HTMLStructureError
 class FakeLinkedInHtmlClient:
     """Fake client with a static results page."""
 
-    async def search_jobs(self, keywords: str, geo_id: str, f_tpr: str, start: int) -> str:
+    async def search_jobs(
+        self,
+        keywords: str,
+        geo_id: str,
+        f_tpr: str,
+        start: int,
+        company_id: str | None = None,
+        workplace_type: list[str] | None = None,
+    ) -> str:
         """Returns a card and an accessible next-page control."""
 
         assert (keywords, geo_id, f_tpr, start) == (
@@ -43,6 +51,7 @@ class CapturingSearchClient:
         """Initializes the request history."""
 
         self.search_requests: list[tuple[str | None, str | None, str, str, int]] = []
+        self.workplace_types: list[list[str] | None] = []
 
     async def search_jobs(
         self,
@@ -51,10 +60,12 @@ class CapturingSearchClient:
         f_tpr: str,
         start: int,
         company_id: str | None = None,
+        workplace_type: list[str] | None = None,
     ) -> str:
         """Records the submitted filters and returns one representative job card."""
 
         self.search_requests.append((keywords, company_id, geo_id, f_tpr, start))
+        self.workplace_types.append(workplace_type)
         return """
         <div componentkey="job-card-component-ref-789">
           <p><span aria-hidden="true">Quality Analyst</span></p>
@@ -80,6 +91,7 @@ def test_search_jobs_response_contract() -> None:
         "company_id": None,
         "geo_id": "90009574",
         "f_tpr": "r2592000",
+        "workplace_type": None,
     }
     assert body["pagination"] == {
         "start": 0,
@@ -108,6 +120,7 @@ def test_search_jobs_by_company_without_keyword() -> None:
         "company_id": "1185",
         "geo_id": "90009574",
         "f_tpr": "r2592000",
+        "workplace_type": None,
     }
     assert fake_client.search_requests == [(None, "1185", "90009574", "r2592000", 0)]
     assert body["jobs"][0]["company"] == "Pfizer"
@@ -142,6 +155,7 @@ class NoResultsSearchClient:
         f_tpr: str,
         start: int,
         company_id: str | None = None,
+        workplace_type: list[str] | None = None,
     ) -> str:
         """Returns a results page without job cards."""
 
@@ -210,6 +224,8 @@ def test_search_jobs_accepts_linkedin_location_and_time_filter(f_tpr: str) -> No
             geo_id: str,
             f_tpr: str,
             start: int,
+            company_id: str | None = None,
+            workplace_type: list[str] | None = None,
         ) -> str:
             assert (keywords, geo_id, f_tpr, start) == (
                 "software engineer",
@@ -244,7 +260,47 @@ def test_search_jobs_accepts_linkedin_location_and_time_filter(f_tpr: str) -> No
         "company_id": None,
         "geo_id": "90009574",
         "f_tpr": f_tpr,
+        "workplace_type": None,
     }
+
+
+@pytest.mark.parametrize(
+    "workplace_type",
+    [["on_site"], ["hybrid"], ["remote"], ["on_site", "hybrid"]],
+)
+def test_search_jobs_accepts_workplace_types(workplace_type: list[str]) -> None:
+    """Forwards one or more workplace types and echoes them in the response query."""
+
+    fake_client = CapturingSearchClient()
+    app = create_app()
+    app.dependency_overrides[get_linkedin_html_client] = lambda: fake_client
+
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/jobs/search",
+            params={"keywords": "quality analyst", "workplace_type": workplace_type},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["query"]["workplace_type"] == workplace_type
+    assert fake_client.workplace_types == [workplace_type]
+
+
+def test_search_jobs_rejects_unsupported_workplace_type() -> None:
+    """Rejects unknown workplace types before calling LinkedIn."""
+
+    fake_client = CapturingSearchClient()
+    app = create_app()
+    app.dependency_overrides[get_linkedin_html_client] = lambda: fake_client
+
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/jobs/search",
+            params={"keywords": "quality analyst", "workplace_type": ["remote", "office"]},
+        )
+
+    assert response.status_code == 422
+    assert fake_client.search_requests == []
 
 
 def test_search_jobs_rejects_unsupported_time_filter() -> None:
@@ -294,7 +350,15 @@ def test_search_jobs_maps_upstream_errors(
     """Converts integration and parser errors into the documented HTTP statuses."""
 
     class FailingClient:
-        async def search_jobs(self, keywords: str, geo_id: str, f_tpr: str, start: int) -> str:
+        async def search_jobs(
+            self,
+            keywords: str,
+            geo_id: str,
+            f_tpr: str,
+            start: int,
+            company_id: str | None = None,
+            workplace_type: list[str] | None = None,
+        ) -> str:
             raise upstream_error
 
     app = create_app()
@@ -310,7 +374,15 @@ def test_search_jobs_reports_invalid_session() -> None:
     """Tells API consumers that the configured LinkedIn session is expired or invalid."""
 
     class InvalidSessionClient:
-        async def search_jobs(self, keywords: str, geo_id: str, f_tpr: str, start: int) -> str:
+        async def search_jobs(
+            self,
+            keywords: str,
+            geo_id: str,
+            f_tpr: str,
+            start: int,
+            company_id: str | None = None,
+            workplace_type: list[str] | None = None,
+        ) -> str:
             raise LinkedInSessionInvalidError("invalid session")
 
     app = create_app()

@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+type WorkplaceType = Literal["on_site", "hybrid", "remote"]
+
 
 class JobQuery(BaseModel):
     """Parameters actually used in the job search."""
@@ -14,6 +16,7 @@ class JobQuery(BaseModel):
     company_id: str | None = None
     geo_id: str
     f_tpr: Literal["r86400", "r604800", "r2592000"]
+    workplace_type: list[WorkplaceType] | None = None
 
 
 class JobPagination(BaseModel):

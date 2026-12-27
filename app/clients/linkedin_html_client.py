@@ -14,10 +14,17 @@ from app.clients.linkedin_session import (
     LinkedInTimeoutError,
     redirected_to_authentication,
 )
+from app.schemas.jobs import WorkplaceType
 
 logger = logging.getLogger(__name__)
 LINKEDIN_SEARCH_URL = "https://www.linkedin.com/jobs/search-results/"
 JOBS_SEARCH_INTEGRATION = "linkedin_jobs_search"
+WORKPLACE_TYPE_ATTRIBUTE = "f_SA_id_225001"
+WORKPLACE_TYPE_IDS: dict[WorkplaceType, str] = {
+    "on_site": "296001",
+    "hybrid": "1621001",
+    "remote": "272001",
+}
 
 
 class LinkedInHtmlClient:
@@ -35,25 +42,17 @@ class LinkedInHtmlClient:
         f_tpr: Literal["r86400", "r604800", "r2592000"],
         start: int,
         company_id: str | None = None,
+        workplace_type: list[WorkplaceType] | None = None,
     ) -> str:
         """Requests the LinkedIn results HTML page for the supplied parameters."""
 
         self._session.require_credentials(JOBS_SEARCH_INTEGRATION)
 
         started_at = perf_counter()
-        params: dict[str, str | int] = {
-            "keywords": keywords if keywords is not None else "jobs",
-            "geoId": geo_id,
-            "f_TPR": f_tpr,
-            "origin": "SEMANTIC_SEARCH_LANDING_PAGE",
-            "start": start,
-        }
-        if company_id is not None:
-            params["f_C"] = company_id
         try:
             response = await self._session.http_client.get(
                 LINKEDIN_SEARCH_URL,
-                params=params,
+                params=_search_params(keywords, geo_id, f_tpr, start, company_id, workplace_type),
             )
         except LinkedInSessionInvalidError:
             logger.error(
@@ -111,3 +110,28 @@ class LinkedInHtmlClient:
         if not response.text.strip():
             raise LinkedInResponseError("LinkedIn returned an empty page.")
         return response.text
+
+
+def _search_params(
+    keywords: str | None,
+    geo_id: str,
+    f_tpr: str,
+    start: int,
+    company_id: str | None,
+    workplace_type: list[WorkplaceType] | None,
+) -> dict[str, str | int]:
+    """Builds the search query, adding only the optional filters that were supplied."""
+
+    params: dict[str, str | int] = {
+        "keywords": keywords if keywords is not None else "jobs",
+        "geoId": geo_id,
+        "f_TPR": f_tpr,
+        "origin": "SEMANTIC_SEARCH_LANDING_PAGE",
+        "start": start,
+    }
+    if company_id is not None:
+        params["f_C"] = company_id
+    if workplace_type:
+        selected_ids = [WORKPLACE_TYPE_IDS[item] for item in dict.fromkeys(workplace_type)]
+        params["f_SAL"] = f"{WORKPLACE_TYPE_ATTRIBUTE}:{','.join(selected_ids)}"
+    return params

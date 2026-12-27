@@ -11,6 +11,7 @@ import pytest
 from app.clients.linkedin_html_client import LinkedInHtmlClient
 from app.clients.linkedin_session import LinkedInSession, create_authenticated_http_client
 from app.core.config import Settings
+from app.schemas.jobs import WorkplaceType
 from app.services.job_search import JobSearchService
 
 pytestmark = pytest.mark.integration
@@ -65,5 +66,48 @@ def test_linkedin_company_search_integration(linkedin_settings: Settings) -> Non
         assert response.jobs, "The company search returned no jobs."
         assert len(job_ids) == len(set(job_ids)), "The search contains duplicate job IDs."
         assert all(job.company and "pfizer" in job.company.casefold() for job in response.jobs)
+
+    asyncio.run(search())
+
+
+@pytest.mark.parametrize(
+    ("workplace_type", "labels"),
+    [
+        (["on_site"], ("(Presencial)",)),
+        (["hybrid"], ("(Híbrido)",)),
+        (["remote"], ("(Remoto)",)),
+        (["on_site", "hybrid"], ("(Presencial)", "(Híbrido)")),
+    ],
+)
+def test_linkedin_workplace_type_integration(
+    linkedin_settings: Settings,
+    workplace_type: list[WorkplaceType],
+    labels: tuple[str, ...],
+) -> None:
+    """Checks that LinkedIn applies the filter, since it ignores unknown ones silently.
+
+    Some cards declare no workplace type, and LinkedIn may include an occasional different one.
+    """
+
+    async def search() -> None:
+        async with create_authenticated_http_client(linkedin_settings) as http_client:
+            response = await JobSearchService(
+                LinkedInHtmlClient(LinkedInSession(http_client, linkedin_settings))
+            ).search(
+                keywords="biomedicina",
+                geo_id="90009574",
+                f_tpr="r604800",
+                start=0,
+                workplace_type=workplace_type,
+            )
+
+        declared = [
+            job.location
+            for job in response.jobs
+            if job.location and job.location.endswith(("(Presencial)", "(Híbrido)", "(Remoto)"))
+        ]
+        matching = [location for location in declared if location.endswith(labels)]
+        assert declared, "No job card declares a workplace type."
+        assert len(matching) / len(declared) >= 0.8
 
     asyncio.run(search())

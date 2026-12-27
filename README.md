@@ -53,6 +53,11 @@ Optional parameters: `geo_id` (default `90009574`, Greater São Paulo Area), `f_
 `r2592000`, past 30 days), and `start` (default `0`). The supported `f_TPR` values are `r86400`
 (past 24 hours), `r604800` (past week), and `r2592000` (past 30 days). The response contains
 `query`, `pagination`, and `jobs`, including the applied `f_tpr` value in `query`.
+
+`workplace_type` optionally filters by `on_site`, `hybrid`, or `remote`. Repeat it to accept more than
+one, as in `workplace_type=on_site&workplace_type=hybrid`. The filter is applied by LinkedIn, which
+may also return jobs that do not declare a workplace type.
+
 At least one of `keywords` or `company_id` is required; both may be combined. For company-only
 searches, the LinkedIn request uses `keywords=jobs` internally with the company filter. The API
 response keeps `query.keywords` as `null` and reports the supplied `company_id`.

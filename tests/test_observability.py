@@ -12,7 +12,15 @@ from app.main import create_app
 class FailingAuthenticatedClient:
     """Fake client that raises an unexpected error during the search."""
 
-    async def search_jobs(self, keywords: str, geo_id: str, f_tpr: str, start: int) -> str:
+    async def search_jobs(
+        self,
+        keywords: str,
+        geo_id: str,
+        f_tpr: str,
+        start: int,
+        company_id: str | None = None,
+        workplace_type: list[str] | None = None,
+    ) -> str:
         """Simulates an unhandled exception from the external service."""
 
         raise RuntimeError("simulated internal failure")

@@ -16,6 +16,7 @@ from app.clients.linkedin_session import (
     create_authenticated_http_client,
 )
 from app.core.config import Settings
+from app.schemas.jobs import WorkplaceType
 
 
 @pytest.mark.parametrize("f_tpr", ["r86400", "r604800", "r2592000"])
@@ -56,6 +57,7 @@ def test_search_jobs_sends_location_and_time_filter(f_tpr: str) -> None:
     assert params["origin"] == "SEMANTIC_SEARCH_LANDING_PAGE"
     assert params["start"] == "25"
     assert "f_C" not in params
+    assert "f_SAL" not in params
 
 
 @pytest.mark.parametrize(
@@ -100,6 +102,51 @@ def test_search_jobs_sends_company_filter(
     assert params["geoId"] == "90009574"
     assert params["f_TPR"] == "r2592000"
     assert params["start"] == "0"
+
+
+@pytest.mark.parametrize(
+    ("workplace_type", "expected_filter"),
+    [
+        (["on_site"], "f_SA_id_225001:296001"),
+        (["hybrid"], "f_SA_id_225001:1621001"),
+        (["remote"], "f_SA_id_225001:272001"),
+        (["on_site", "hybrid"], "f_SA_id_225001:296001,1621001"),
+        (["remote", "remote"], "f_SA_id_225001:272001"),
+    ],
+)
+def test_search_jobs_sends_workplace_type_filter(
+    workplace_type: list[WorkplaceType],
+    expected_filter: str,
+) -> None:
+    """Translates workplace types into the attribute IDs LinkedIn filters by."""
+
+    requests: list[httpx.Request] = []
+
+    def return_results(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(
+            200,
+            text="<html>results</html>",
+            headers={"content-type": "text/html"},
+            request=request,
+        )
+
+    async def call_client() -> None:
+        settings = Settings(linkedin_li_at="li-at-test", linkedin_jsessionid="session-test")
+        async with httpx.AsyncClient(transport=httpx.MockTransport(return_results)) as http_client:
+            linkedin_client = LinkedInHtmlClient(LinkedInSession(http_client, settings))
+            await linkedin_client.search_jobs(
+                keywords="biomedicina",
+                geo_id="90009574",
+                f_tpr="r604800",
+                start=0,
+                workplace_type=workplace_type,
+            )
+
+    asyncio.run(call_client())
+
+    assert len(requests) == 1
+    assert requests[0].url.params["f_SAL"] == expected_filter
 
 
 def test_search_jobs_requires_credentials_before_request() -> None:
